@@ -1,0 +1,364 @@
+================================================================================
+                        BHAG — TECHNICAL PORTFOLIO DOCUMENT
+              Big Hairy Audacious Goal | Running Tracker Mobile App
+================================================================================
+
+--------------------------------------------------------------------------------
+1. ARCHITECTURE OVERVIEW
+--------------------------------------------------------------------------------
+
+BHAG is a mobile-first application built using a monorepo architecture. The app
+is structured with a clear separation between the mobile frontend (Expo/React
+Native) and the backend API server (Express.js). Both live inside a single pnpm
+workspace monorepo, sharing type definitions and API contracts through shared
+library packages.
+
+HOW THE FRONTEND AND BACKEND CONNECT:
+- The frontend communicates with the backend exclusively via a RESTful API.
+- The API contract is defined in a single OpenAPI YAML specification
+  (lib/api-spec/openapi.yaml), which acts as the single source of truth.
+- From this spec, code generation (Orval) automatically produces typed React
+  Query hooks and Zod validation schemas — eliminating the need to manually
+  write API calls or response types.
+- The backend API is served through a shared reverse proxy. All requests from
+  the mobile app to /api/* are routed to the Express server automatically.
+
+MONOREPO STRUCTURE:
+  artifacts/
+    expo-app/          → The BHAG mobile app (Expo + React Native)
+    api-server/        → The Express.js backend API
+  lib/
+    api-spec/          → OpenAPI YAML spec + Orval codegen config
+    api-client-react/  → Auto-generated React Query hooks (from spec)
+    api-zod/           → Auto-generated Zod validation schemas (from spec)
+    db/                → Drizzle ORM schema + database connection
+
+DATA FLOW:
+  User Action (phone)
+    → Expo Component
+      → React Query Hook (auto-generated)
+        → HTTP Request to /api/*
+          → Express Route Handler
+            → Drizzle ORM
+              → PostgreSQL Database
+                → Response flows back up the chain
+
+LOCAL DATA (on-device):
+  Run sessions in progress, user preferences, cached GPS data, and audio
+  settings are stored locally using AsyncStorage (key-value store on the device)
+  so the app works fully offline during a run.
+
+--------------------------------------------------------------------------------
+2. TECH STACK
+--------------------------------------------------------------------------------
+
+MOBILE FRONTEND:
+  Framework         : Expo SDK (React Native)
+  Language          : TypeScript
+  Navigation        : Expo Router (file-based routing)
+  UI Library        : Custom Glassmorphism components (React Native)
+  Animations        : React Native Reanimated + Moti (spring-based)
+  Maps              : React Native Maps (live GPS map + route replay)
+  GPS Tracking      : expo-location (foreground + background location)
+  Audio/Voice       : expo-speech (voice alerts), expo-av (custom sounds)
+  Haptics           : expo-haptics (vibration patterns for countdown + alerts)
+  Notifications     : expo-notifications (lock screen + push alerts)
+  Local Storage     : AsyncStorage (on-device run session + preferences)
+  State Management  : React Context API + Zustand
+  API Client        : React Query (TanStack Query) with auto-generated hooks
+  Camera/Photos     : expo-image-picker (profile picture + banner)
+  File System       : expo-file-system (local data backup + export)
+
+BACKEND API:
+  Framework         : Express.js (v5)
+  Language          : TypeScript
+  Runtime           : Node.js 24
+  Validation        : Zod (v4) — request/response schema validation
+  Logging           : Pino (structured JSON logging via req.log)
+
+DATABASE:
+  Engine            : PostgreSQL
+  ORM               : Drizzle ORM (type-safe, schema-first)
+  Migrations        : Drizzle Kit (push-based for development)
+
+CODE GENERATION & API CONTRACT:
+  Spec Format       : OpenAPI 3.0 YAML
+  Codegen Tool      : Orval (generates React Query hooks + Zod schemas)
+  Type Sharing      : TypeScript project references (composite libs)
+
+PACKAGE MANAGEMENT:
+  Tool              : pnpm workspaces (monorepo)
+  Catalog Pinning   : pnpm-workspace.yaml catalog entries
+
+BUILD TOOLING:
+  Backend Build     : esbuild (CJS bundle)
+  Frontend Build    : Expo EAS Build
+  Typechecking      : tsc --build (composite libs) + tsc --noEmit (apps)
+
+--------------------------------------------------------------------------------
+3. CORE FUNCTIONS
+--------------------------------------------------------------------------------
+
+FUNCTION 1: onLocationUpdate (GPS Distance & Alert Engine)
+----------------------------------------------------------
+Purpose: The heart of the run tracker. Every few seconds, the device sends a
+new GPS coordinate. This function receives it, validates it, adds it to the
+running total, and decides whether to fire an alert.
+
+In simple terms:
+  1. Check if the new GPS point is accurate enough (rejects readings worse
+     than 15m accuracy to filter out GPS noise).
+  2. Calculate the distance between the last known point and the new point
+     using the Haversine formula.
+  3. Apply a speed sanity check — if the calculated speed between two points
+     exceeds 15 m/s (54 km/h), the point is considered a GPS "jump" and is
+     discarded rather than adding false distance to the run.
+  4. Add the valid distance delta to the session total.
+  5. Check if a kilometer milestone (or custom interval) has been crossed.
+     If yes, trigger the alert engine (vibration, sound, or voice).
+  6. Check if the user's run goal has been reached, and notify them if so.
+  7. Save the coordinate to the route history for map rendering and replay.
+  8. Check auto-pause: if speed drops below 0.5 m/s for 3+ seconds, pause
+     the session automatically.
+
+Why it's critical: Without this function, there is no run tracking.
+Every other feature (logs, calories, splits, map, alerts) depends on
+the data this function collects and validates in real time.
+
+----------------------------------------------------------
+FUNCTION 2: generateTrainingPlan (AI-Style Plan Builder)
+----------------------------------------------------------
+Purpose: Takes the user's current fitness level, goal distance, preferred run
+days, and optional target deadline — and generates a complete week-by-week
+training plan with rest days automatically distributed.
+
+In simple terms:
+  1. Determine the user's current weekly mileage baseline from their run
+     history (or use the fitness level assessment if they're new).
+  2. Apply the 10% rule — a standard sports science principle that says
+     weekly mileage should not increase by more than 10% per week to
+     prevent injury.
+  3. Calculate how many weeks are needed to safely bridge the gap between
+     the user's current ability and their goal distance.
+  4. If the user set a deadline, check if the timeline is realistic. If not,
+     warn the user before generating.
+  5. Distribute run days across the user's chosen days of the week, inserting
+     mandatory rest days between hard sessions based on standard recovery
+     science (e.g., no back-to-back long run days).
+  6. Label each session with a type (easy run, long run, recovery run) and
+     assign the appropriate target distance and pace range.
+  7. Save the full plan to the database, linked to the user's profile.
+
+Why it's critical: This function is what makes BHAG more than a simple
+tracker — it acts as a personal coach, generating evidence-based, adaptive
+training schedules that progress the user safely toward their goal.
+
+----------------------------------------------------------
+FUNCTION 3: calculateCalories (MET-Based Calorie Engine)
+----------------------------------------------------------
+Purpose: Estimates calories burned during a run using the MET (Metabolic
+Equivalent of Task) method — the same approach used by professional fitness
+platforms and sports science research.
+
+In simple terms:
+  1. Look up the MET value for running based on the user's average pace
+     during the run. Faster pace = higher MET value = more calories burned.
+     (e.g., running at 8 km/h has a MET of ~8.3; at 12 km/h it's ~11.0)
+  2. Apply a surface adjustment factor. Trail running burns ~8% more calories
+     than road running at the same pace due to uneven terrain. Treadmill
+     burns ~5% less due to lack of wind resistance.
+  3. Apply the standard calorie formula:
+       Calories = MET × Weight (kg) × Duration (hours)
+  4. Apply a fitness level adjustment — fitter runners (Advanced) burn
+     slightly fewer calories than beginners at the same pace because their
+     bodies are more efficient.
+  5. Return the result with an error margin percentage (typically ±10-15%)
+     displayed as an info icon next to the stat in the UI.
+  6. Display a medical disclaimer noting this is an estimate only.
+
+Why it's critical: Calorie tracking is one of the most-used features in
+fitness apps. Using real sports science (MET values) rather than a simple
+"distance × flat rate" formula makes BHAG significantly more accurate than
+most consumer fitness apps.
+
+--------------------------------------------------------------------------------
+4. UI COMPONENTS & DYNAMIC INTERFACE
+--------------------------------------------------------------------------------
+
+GLASSMORPHISM DESIGN SYSTEM:
+  Every card, panel, and overlay in BHAG uses a frosted-glass visual style:
+  - Semi-transparent background (rgba white or colour at 10-15% opacity)
+  - Backdrop blur effect (20px blur on the content behind the card)
+  - Thin luminous border (1px, rgba white at 20-30% opacity)
+  - Subtle inner glow that changes colour based on the selected theme
+  - 5 dark themes and 5 light themes, each with a unique primary accent colour
+    that propagates through every glass element via React Context
+
+KEY DYNAMIC COMPONENTS:
+
+  GlassCard — The base reusable card component. Accepts a theme colour prop
+  and renders a frosted glass panel. Used for every stats display, run log
+  entry, plan card, and profile section.
+
+  NavigationManager — Wraps the entire app and switches between 4 navigation
+  architectures dynamically:
+    1. Orbital Hub: Central floating Run button expands into a 4-spoke radial
+       menu using spring animations
+    2. Vertical Glass Rail: Slim transparent vertical icon bar on the left
+    3. Gesture-Only Mode: No visible nav — horizontal swipes between sections
+       with an edge-glow transition animation
+    4. Top Capsule: Floating horizontal pill at the top with sliding highlighter
+
+  LiveRunSwipeView — During an active run, the screen is divided into
+  swipeable panels. The user swipes horizontally between:
+    Panel 1: Main stats (distance, time, pace, calories)
+    Panel 2: Live GPS map with route trace
+    Panel 3: Current km splits list
+  Implemented using a React Native FlatList in horizontal paginated mode
+  with spring-animated page indicators.
+
+  LevelProgressBar — Shows the user's progress from their current level
+  (Beginner → Intermediate → Advanced). The bar fills in the theme's primary
+  accent colour and pulses with a glow animation when a milestone is near.
+
+  InfoIconDisclaimer — Appears next to every calculated metric (calories,
+  distance, pace). Tapping it reveals a small tooltip explaining the
+  calculation method and the error margin (e.g., "±10-15% accuracy based
+  on MET formula").
+
+  CountdownOverlay — When the user taps Start, a full-screen countdown appears
+  (3 → 2 → 1 → GO) with coordinated haptic patterns:
+    "3" → three short vibrations
+    "2" → two short vibrations
+    "1" → one medium vibration
+    "GO" → one long strong vibration + audio chime
+
+  FeatureOptInSlide — During onboarding, presents every optional feature as
+  a toggleable card. Only opted-in features are activated. Features requiring
+  permissions (GPS, notifications) trigger the system permission dialog
+  immediately after being toggled on.
+
+  InactivityNotification — A push notification that fires every day the user
+  hasn't run, with a day counter and a dynamically selected friendly insult
+  from a pool of messages. Stops after 365 consecutive days of inactivity.
+
+--------------------------------------------------------------------------------
+5. INFRASTRUCTURE
+--------------------------------------------------------------------------------
+
+DATABASE CONNECTION:
+  - Managed via Drizzle ORM with a PostgreSQL connection string stored in the
+    DATABASE_URL environment variable (never hardcoded in source files).
+  - The database client is instantiated once as a singleton in lib/db/src/index.ts
+    and shared across all route handlers via import.
+  - Schema changes are applied using `pnpm --filter @workspace/db run push`
+    which runs Drizzle Kit's push command (development) or migration files
+    (production).
+
+DATABASE SCHEMA (key tables):
+  users          → profile data (name, photo URL, weight, age, height,
+                   gender, fitness level, preferred units, streak type)
+  runs           → completed run logs (distance, duration, calories, date,
+                   surface, notes, route coordinates as JSON, splits as JSON)
+  plans          → training plans (name, goal distance, deadline, status,
+                   schedule as JSON, progress tracking)
+  personal_bests → fastest km, fastest 5km, fastest 10km, longest run,
+                   highest weekly km, longest streak
+  routes         → auto-learned GPS routes (name, coordinate fingerprint,
+                   last used date, use count)
+
+ENVIRONMENT VARIABLES:
+  - All secrets and config values are stored as environment variables,
+    never committed to source code.
+  - Key variables: DATABASE_URL, SESSION_SECRET, PORT
+  - Managed via Replit's built-in secrets manager.
+
+API ROUTING:
+  - A global reverse proxy routes traffic by path prefix.
+  - All requests to /api/* are forwarded to the Express server.
+  - The mobile app uses relative URLs with the /api prefix — no hardcoded
+    host or port anywhere in the frontend code.
+
+BACKGROUND GPS TRACKING:
+  - Uses expo-location's startLocationUpdatesAsync with a background task
+    registered via TaskManager.
+  - The background task continues running even when the app is minimised or
+    the screen is locked.
+  - A persistent foreground notification (lock screen card) shows live stats
+    (distance, time, pace) with a progress bar toward the run goal.
+  - On app crash, the last known session state is recovered from AsyncStorage
+    and the user is offered the option to resume or discard the run.
+
+LOCAL DATA PERSISTENCE:
+  - Active run session data is continuously written to AsyncStorage every 5
+    seconds as a crash-recovery checkpoint.
+  - User preferences, theme selection, navigation mode, and cached route
+    data are stored in AsyncStorage with structured keys.
+  - Completed run logs and plans are stored in the PostgreSQL database via
+    the API server for permanence.
+
+--------------------------------------------------------------------------------
+6. MOST COMPLEX TECHNICAL CHALLENGES
+--------------------------------------------------------------------------------
+
+CHALLENGE 1: GPS Accuracy & False Distance Prevention
+------------------------------------------------------
+The Problem: Raw GPS on a phone is inherently "noisy." Even when standing
+completely still, the device reports slightly different coordinates every few
+seconds. Without filtering, a 30-minute stationary test would report 200-500
+metres of fake distance — completely destroying the reliability of run logs
+and calorie calculations.
+
+The Solution: A multi-layer GPS filtering pipeline was implemented:
+  Layer 1 — Accuracy Gate: Any GPS reading with an accuracy radius greater
+  than 15 metres is immediately discarded. This removes satellite dropout
+  readings.
+  Layer 2 — Speed Sanity Check: If the calculated speed between two valid
+  GPS points exceeds 15 m/s (54 km/h — faster than any human runner), the
+  point is classified as a GPS "jump" (signal teleportation) and discarded.
+  Layer 3 — Auto-Pause Detection: If the calculated speed drops below 0.5
+  m/s for 3+ consecutive seconds, the run is automatically paused. This
+  prevents stationary GPS drift from accumulating fake distance while the
+  runner is at a traffic light.
+  Layer 4 — Route Learning & Correction: When a previously run route is
+  detected (GPS fingerprint matching), the app cross-references the stored
+  clean route data to smooth any outlier readings in the current session.
+
+CHALLENGE 2: Four Distinct Navigation Architectures in One App
+--------------------------------------------------------------
+The Problem: Building a single navigation system is standard. Building four
+completely different interaction paradigms (radial orbital menu, vertical rail,
+gesture-only, top capsule) that all expose the same five app sections — and
+allowing the user to switch between them at runtime — required a fundamentally
+different architectural approach than standard tab navigation.
+
+The Solution: A NavigationManager context provider was built that wraps the
+entire app. It holds the current navigation mode in state and renders a
+different navigation component tree for each mode, while keeping the underlying
+screen content (Home, Run, History, Plans, Profile) completely unchanged.
+Spring-based animations (React Native Reanimated) handle the transitions
+between states within each mode. The Gesture-Only mode required a custom
+horizontal swipe detector with velocity-based snap logic and an edge-glow
+visual indicator so the user gets spatial feedback without any visible buttons.
+
+CHALLENGE 3: Onboarding Feature Opt-In System
+----------------------------------------------
+The Problem: Not every user wants every feature. A calorie tracker requires
+body data. A training plan requires long-term commitment. Forcing everyone
+through the same setup flow creates friction and distrust. But skipping the
+setup means features don't have the data they need to function.
+
+The Solution: The onboarding flow includes a Feature Opt-In slide that
+presents each optional feature as a toggleable card. The subsequent setup
+questions are dynamically generated based only on what the user opted into.
+If the user didn't opt into calorie tracking, they never see the weight/age/
+height questions. After onboarding, features the user didn't opt into are
+visible in the app but shown in a "locked" state with an explanation and a
+clear path to opt in later. This preserves discoverability without forcing
+data collection.
+
+--------------------------------------------------------------------------------
+                       END OF BHAG TECHNICAL PORTFOLIO DOCUMENT
+                              Generated: April 2026
+                App: BHAG — Big Hairy Audacious Goal | Running Tracker
+--------------------------------------------------------------------------------
