@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "BHAG",
+    "slug": "bhag",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "bhag",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0E1A"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.bhag.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "BHAG uses your location to track your runs.",
+        "NSLocationAlwaysUsageDescription": "BHAG uses your location to track your runs in the background.",
+        "NSPhotoLibraryUsageDescription": "BHAG uses your photo library to set your profile picture and banner.",
+        "NSMicrophoneUsageDescription": "BHAG may use the microphone for voice features.",
+        "NSSpeechRecognitionUsageDescription": "BHAG uses speech for voice alerts."
+      }
+    },
+    "android": {
+      "package": "com.bhag.app",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "VIBRATE",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/images/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": "https://replit.com/"
+        }
+      ],
+      "expo-font",
+      "expo-web-browser",
+      "expo-location",
+      "expo-image-picker"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
