@@ -57,7 +57,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/outfit": "^0.4.3",
-    "expo-speech": "^55.0.13",
-    "react-native-maps": "1.18.0"
+    "expo-speech": "^14.0.8",
+    "react-native-maps": "1.20.1"
   }
 }

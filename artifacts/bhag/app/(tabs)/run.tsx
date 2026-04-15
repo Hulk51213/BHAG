@@ -199,7 +199,7 @@ export default function RunScreen() {
             {session.goal > 0 && (
               <View style={{ marginTop: 16, marginBottom: 8 }}>
                 <View style={[styles.goalBar, { backgroundColor: colors.muted }]}>
-                  <View style={[styles.goalFill, { backgroundColor: colors.primary, width: `${progress * 100}%` as unknown as number }]} />
+                  <View style={[styles.goalFill, { backgroundColor: colors.primary, width: `${progress * 100}%` as any }]} />
                 </View>
                 <ThemedText style={{ fontSize: 12, color: colors.mutedForeground, fontFamily: 'Outfit_400Regular', marginTop: 4 }}>
                   {session.distance.toFixed(2)} / {session.goal} km
@@ -244,7 +244,7 @@ export default function RunScreen() {
                   {session.intervalTimeLeft}s
                 </ThemedText>
                 <View style={[styles.intervalBar, { backgroundColor: colors.muted }]}>
-                  <View style={[styles.intervalFill, { backgroundColor: currentInterval.type === 'run' ? colors.primary : colors.success, width: `${intervalProgress * 100}%` as unknown as number }]} />
+                  <View style={[styles.intervalFill, { backgroundColor: currentInterval.type === 'run' ? colors.primary : colors.success, width: `${intervalProgress * 100}%` as any }]} />
                 </View>
                 <ThemedText style={{ fontSize: 12, color: colors.mutedForeground, fontFamily: 'Outfit_400Regular' }}>
                   Rep {session.currentIntervalRepeat + 1} / {session.totalIntervalRepeats}

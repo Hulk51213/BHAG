@@ -18,7 +18,7 @@ export function GradientBackground({ children }: GradientBackgroundProps) {
       locations={[0, 0.5, 1]}
       style={StyleSheet.absoluteFillObject}
     >
-      <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
+      <View style={[StyleSheet.absoluteFillObject, { pointerEvents: 'box-none' }]}>
         <View style={[styles.accent, { backgroundColor: colors.primary + '15' }]} />
       </View>
       {children}

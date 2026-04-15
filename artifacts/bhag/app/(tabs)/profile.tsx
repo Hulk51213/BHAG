@@ -139,7 +139,7 @@ export default function ProfileScreen() {
 
         <View style={[styles.xpRow, { paddingHorizontal: 20, marginBottom: 20 }]}>
           <View style={[styles.xpBar, { backgroundColor: colors.muted }]}>
-            <View style={[styles.xpFill, { backgroundColor: colors.primary, width: `${xpProgress * 100}%` as unknown as number }]} />
+            <View style={[styles.xpFill, { backgroundColor: colors.primary, width: `${xpProgress * 100}%` as any }]} />
           </View>
         </View>
 

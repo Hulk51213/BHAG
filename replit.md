@@ -48,7 +48,7 @@ GPS running tracker with glassmorphism UI, training plans, calorie tracking, and
 - Expo SDK 54 + expo-router 6
 - AsyncStorage for all persistence (no backend)
 - expo-location for GPS, expo-speech for voice alerts, expo-haptics for vibration
-- react-native-maps@1.18.0 (native-only via `.native.tsx` file split)
+- react-native-maps@1.20.1 (native-only via `.native.tsx` file split)
 - @expo-google-fonts/outfit (Outfit 400/600/700)
 - react-native-svg for ProgressRing component
 
@@ -61,7 +61,7 @@ GPS running tracker with glassmorphism UI, training plans, calorie tracking, and
 - `types/index.ts` — all TypeScript types
 
 ### Important Notes
-- react-native-maps must stay at 1.18.0 and NOT be in app.json plugins
+- react-native-maps@1.20.1 must NOT be in app.json plugins
 - Map view is split into `.native.tsx` and `.tsx` to avoid web bundling issues
 - expo-speech should NOT be in app.json plugins (no app.plugin.js)
 - UUID: uses `Date.now().toString() + Math.random().toString(36).substr(2, 9)` pattern

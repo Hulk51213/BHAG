@@ -96,7 +96,7 @@ export default function HomeScreen() {
                 </ThemedText>
               </View>
               <View style={[styles.xpBar, { backgroundColor: colors.muted }]}>
-                <View style={[styles.xpFill, { backgroundColor: colors.primary, width: `${xpProgress * 100}%` as unknown as number }]} />
+                <View style={[styles.xpFill, { backgroundColor: colors.primary, width: `${xpProgress * 100}%` as any }]} />
               </View>
               <ThemedText style={{ fontSize: 12, color: colors.mutedForeground, fontFamily: 'Outfit_400Regular' }}>
                 {profile?.xpPoints ?? 0} XP
@@ -207,7 +207,7 @@ export default function HomeScreen() {
               <View style={[styles.planProgress, { backgroundColor: colors.muted }]}>
                 <View style={[styles.planProgressFill, {
                   backgroundColor: colors.primary,
-                  width: `${Math.min(100, (activePlan.schedule.filter(s => s.completed).length / Math.max(1, activePlan.schedule.length)) * 100)}%` as unknown as number,
+                  width: `${Math.min(100, (activePlan.schedule.filter(s => s.completed).length / Math.max(1, activePlan.schedule.length)) * 100)}%` as any,
                 }]} />
               </View>
               <ThemedText style={{ fontSize: 12, color: colors.mutedForeground, marginTop: 6, fontFamily: 'Outfit_400Regular' }}>

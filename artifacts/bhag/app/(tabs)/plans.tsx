@@ -79,7 +79,7 @@ function PlanCard({ plan, onComplete, onCancel, onDelete }: {
       </View>
 
       <View style={[styles.progressBar, { backgroundColor: colors.muted }]}>
-        <View style={[styles.progressFill, { backgroundColor: statusColor, width: `${progress * 100}%` as unknown as number }]} />
+        <View style={[styles.progressFill, { backgroundColor: statusColor, width: `${progress * 100}%` as any }]} />
       </View>
 
       {plan.status === 'active' && (

@@ -100,11 +100,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         AsyncStorage.getItem(STORAGE_KEYS.SAVED_ROUTES),
         AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
       ]);
-      if (profileStr) setProfile(JSON.parse(profileStr));
+      let parsedProfile: UserProfile | null = profileStr ? JSON.parse(profileStr) : null;
       if (historyStr) setRunHistory(JSON.parse(historyStr));
       if (plansStr) setPlans(JSON.parse(plansStr));
       if (routesStr) setSavedRoutes(JSON.parse(routesStr));
       if (onboardingStr === 'true') setOnboardingDone(true);
+
+      if (parsedProfile) {
+        const today = new Date().toDateString();
+        const lastRun = parsedProfile.lastRunDate ? new Date(parsedProfile.lastRunDate).toDateString() : null;
+        if (lastRun && lastRun !== today) {
+          parsedProfile = { ...parsedProfile, inactivityCount: parsedProfile.inactivityCount + 1 };
+          await AsyncStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(parsedProfile));
+        }
+      }
+      if (parsedProfile) setProfile(parsedProfile);
     } catch (e) {
       console.warn('Failed to load data', e);
     } finally {
@@ -154,6 +164,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (run.distance >= 10 && (bests.fastest10km === 0 || run.duration < bests.fastest10km)) {
         bests.fastest10km = run.duration;
       }
+      const weekStart = new Date();
+      weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1);
+      weekStart.setHours(0, 0, 0, 0);
+      const weekKm = newHistory
+        .filter(r => new Date(r.date) >= weekStart)
+        .reduce((a, r) => a + r.distance, 0);
+      if (weekKm > bests.mostKmInWeek) bests.mostKmInWeek = weekKm;
       if (newStreak > bests.longestStreak) bests.longestStreak = newStreak;
 
       await updateProfile({
